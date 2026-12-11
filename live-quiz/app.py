@@ -224,7 +224,34 @@ def submit_answer(data):
             "message": "Answer submitted"
         }
 
+@socketio.on("restart_quiz")
+def restart_quiz():
+    with lock:
+        if request.sid not in hosts:
+            return {"ok": False, "message": "Unauthorized"}
 
+        if game["active"]:
+            return {
+                "ok": False,
+                "message": "Wait until the current question ends"
+            }
+
+        game.update({
+            "started": False,
+            "active": False,
+            "index": -1,
+            "start": 0,
+            "deadline": 0
+        })
+
+        for p in players.values():
+            p["score"] = 0
+            p["answered"].clear()
+
+        socketio.emit("quiz_restarted")
+        socketio.emit("leaderboard", leaderboard())
+
+        return {"ok": True}
 @socketio.on("disconnect")
 def disconnect():
     with lock:

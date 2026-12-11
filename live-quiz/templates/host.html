@@ -51,6 +51,7 @@
 <section id="controls" hidden>
     <button onclick="startQuiz()">Start Quiz</button>
     <button onclick="nextQuestion()">Next Question</button>
+    <button onclick="restartQuiz()" style="background: #dc2626;"> Restart Quiz </button>
 
     <h2 id="question">Waiting...</h2>
     <h2 id="timer"></h2>
@@ -147,6 +148,25 @@ function updateLeaderboard(data) {
         list.appendChild(li);
     });
 }
+
+function restartQuiz() {
+    if (!confirm("Restart quiz and reset all scores?")) return;
+
+    socket.emit("restart_quiz", response => {
+        if (!response.ok) {
+            alert(response.message);
+        }
+    });
+}
+
+socket.on("quiz_restarted", () => {
+    clearInterval(timer);
+
+    document.getElementById("status").textContent = "Quiz reset";
+    document.getElementById("question").textContent = "Waiting...";
+    document.getElementById("timer").textContent = "";
+});
+
 </script>
 
 </body>

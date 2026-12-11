@@ -219,6 +219,22 @@ function updateLeaderboard(data) {
         list.appendChild(li);
     });
 }
+
+socket.on("quiz_restarted", () => {
+    clearInterval(timer);
+
+    questionId = null;
+    answered = false;
+    end = 0;
+
+    document.getElementById("question").textContent =
+        "Waiting for host...";
+
+    document.getElementById("timer").textContent = "";
+    document.getElementById("options").replaceChildren();
+    document.getElementById("message").textContent =
+        "Quiz restarted. Score: 0";
+});
 </script>
 
 </body>
