@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Host Dashboard</title>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f0f2f5;
+            max-width: 700px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+        button {
+            padding: 12px 20px;
+            background: #4338ca;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        input { padding: 12px; }
+        section {
+            background: white;
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Host Dashboard</h1>
+
+<section>
+    <input type="password" id="pin" placeholder="Host PIN">
+    <button onclick="login()">Login</button>
+    <p id="status">Please log in.</p>
+</section>
+
+<section id="controls" hidden>
+    <button onclick="startQuiz()">Start Quiz</button>
+    <button onclick="nextQuestion()">Next Question</button>
+
+    <h2 id="question">Waiting...</h2>
+    <h2 id="timer"></h2>
+</section>
+
+<section>
+    <h2>Leaderboard</h2>
+    <ol id="leaderboard"></ol>
+</section>
+
+<script>
+const socket = io();
+let timer;
+
+function login() {
+    socket.emit("host_login", {
+        pin: document.getElementById("pin").value
+    }, response => {
+        document.getElementById("status").textContent =
+            response.ok ? "Logged in" : "Invalid PIN";
+
+        document.getElementById("controls").hidden = !response.ok;
+    });
+}
+
+function startQuiz() {
+    socket.emit("start_quiz", response => {
+        document.getElementById("status").textContent =
+            response.ok ? "Quiz started" :
+            response.message || "Action rejected";
+    });
+}
+
+function nextQuestion() {
+    socket.emit("next_question", response => {
+        if (!response.ok)
+            alert(response.message || "Action rejected");
+    });
+}
+
+socket.on("question", data => {
+    document.getElementById("question").textContent = data.question;
+
+    const end = performance.now() +
+        (data.deadline - data.server_time) * 1000;
+
+    clearInterval(timer);
+
+    function update() {
+        const remaining = Math.max(0,
+            Math.ceil((end - performance.now()) / 1000));
+
+        document.getElementById("timer").textContent =
+            remaining + " seconds";
+
+        if (remaining === 0) clearInterval(timer);
+    }
+
+    update();
+    timer = setInterval(update, 100);
+});
+
+socket.on("question_ended", () => {
+    clearInterval(timer);
+    document.getElementById("timer").textContent = "Time over";
+});
+
+socket.on("leaderboard", updateLeaderboard);
+
+socket.on("quiz_finished", data => {
+    document.getElementById("question").textContent = "Quiz Finished!";
+    updateLeaderboard(data);
+});
+
+socket.on("disconnect", () => {
+    document.getElementById("status").textContent = "Disconnected. Log in again.";
+    document.getElementById("controls").hidden = true;
+});
+
+function updateLeaderboard(data) {
+    const list = document.getElementById("leaderboard");
+    list.replaceChildren();
+
+    data.forEach(player => {
+        const li = document.createElement("li");
+        li.textContent = player.name + " — " + player.score;
+        list.appendChild(li);
+    });
+}
+</script>
+
+</body>
+</html>

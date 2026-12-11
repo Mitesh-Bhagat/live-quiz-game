@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Live Quiz Player</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f0f2f5;
+            max-width: 600px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            margin: 10px 0;
+            background: #4338ca;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        button:disabled {
+            background: #999;
+        }
+        input {
+            padding: 12px;
+            box-sizing: border-box;
+            width: 100%;
+        }
+        section {
+            background: white;
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 10px;
+        }
+        #timer {
+            color: #dc2626;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Live Quiz Game</h1>
+
+<section id="joinPanel">
+    <input id="name" placeholder="Enter your name">
+    <button onclick="joinGame()">Join Quiz</button>
+</section>
+
+<section id="gamePanel" hidden>
+    <h3 id="playerName"></h3>
+    <h2 id="question">Waiting for host...</h2>
+    <h2 id="timer"></h2>
+
+    <div id="options"></div>
+    <p id="message"></p>
+</section>
+
+<section>
+    <h2>Leaderboard</h2>
+    <ol id="leaderboard"></ol>
+</section>
+
+<script>
+const socket = io();
+
+let token = localStorage.getItem("quizToken");
+let playerName = localStorage.getItem("quizName");
+let questionId = null;
+let timer;
+let answered = false;
+let end = 0;
+
+socket.on("connect", () => {
+    if (token) {
+        socket.emit("join", {
+            token: token,
+            name: playerName
+        });
+    }
+});
+
+function joinGame() {
+    playerName = document.getElementById("name").value.trim();
+
+    if (!playerName) {
+        alert("Enter your name");
+        return;
+    }
+
+    socket.emit("join", {
+        name: playerName,
+        token: token
+    });
+}
+
+socket.on("joined", data => {
+    token = data.token;
+    playerName = data.name;
+
+    localStorage.setItem("quizToken", token);
+    localStorage.setItem("quizName", playerName);
+
+    document.getElementById("joinPanel").hidden = true;
+    document.getElementById("gamePanel").hidden = false;
+    document.getElementById("playerName").textContent = playerName;
+    document.getElementById("message").textContent =
+        "Connected. Score: " + data.score;
+
+    clearInterval(timer);
+    document.getElementById("options").replaceChildren();
+    document.getElementById("question").textContent = "Waiting for question...";
+    document.getElementById("timer").textContent = "";
+});
+
+socket.on("quiz_started", () => {
+    document.getElementById("question").textContent = "Quiz started!";
+});
+
+socket.on("question", data => {
+    questionId = data.id;
+    answered = Boolean(data.answered);
+
+    document.getElementById("question").textContent = data.question;
+    document.getElementById("message").textContent =
+        answered ? "Already answered" : "";
+
+    const options = document.getElementById("options");
+    options.replaceChildren();
+
+    data.options.forEach((option, index) => {
+        const button = document.createElement("button");
+        button.textContent = option;
+        button.disabled = answered;
+        button.onclick = () => submitAnswer(index);
+        options.appendChild(button);
+    });
+
+    end = performance.now() +
+        (data.deadline - data.server_time) * 1000;
+
+    clearInterval(timer);
+
+    function update() {
+        const remaining = Math.max(0,
+            Math.ceil((end - performance.now()) / 1000));
+
+        document.getElementById("timer").textContent =
+            remaining + " seconds";
+
+        if (remaining === 0) {
+            disableOptions();
+            clearInterval(timer);
+        }
+    }
+
+    update();
+    timer = setInterval(update, 100);
+});
+
+function submitAnswer(option) {
+    if (answered || !socket.connected || performance.now() >= end) return;
+
+    answered = true;
+    disableOptions();
+
+    socket.emit("submit_answer", {
+        id: questionId,
+        option: option
+    }, response => {
+        document.getElementById("message").textContent = response.message;
+    });
+}
+
+function disableOptions() {
+    document.querySelectorAll("#options button").forEach(button => {
+        button.disabled = true;
+    });
+}
+
+socket.on("question_ended", data => {
+    clearInterval(timer);
+    disableOptions();
+
+    document.getElementById("timer").textContent = "Time over";
+
+    const buttons = document.querySelectorAll("#options button");
+
+    if (buttons[data.answer]) {
+        buttons[data.answer].style.background = "green";
+    }
+});
+
+socket.on("leaderboard", updateLeaderboard);
+
+socket.on("quiz_finished", data => {
+    document.getElementById("question").textContent = "Quiz Finished!";
+    disableOptions();
+    updateLeaderboard(data);
+});
+
+socket.on("disconnect", () => {
+    disableOptions();
+    document.getElementById("message").textContent =
+        "Disconnected. Reconnecting...";
+});
+
+function updateLeaderboard(data) {
+    const list = document.getElementById("leaderboard");
+    list.replaceChildren();
+
+    data.forEach(player => {
+        const li = document.createElement("li");
+        li.textContent = player.name + " — " + player.score;
+        list.appendChild(li);
+    });
+}
+</script>
+
+</body>
+</html>
