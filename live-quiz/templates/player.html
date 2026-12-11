@@ -245,6 +245,25 @@ socket.on("quiz_restarted", () => {
     document.getElementById("message").textContent =
         "Quiz restarted. Score: 0";
 });
+
+socket.on("quiz_finished", data => {
+    if (data.length === 0) return;
+
+    const topScore = data[0].score;
+    const winners = data.filter(p => p.score === topScore);
+
+    document.getElementById("winnerBox").hidden = false;
+
+    document.getElementById("winnerName").textContent =
+        winners.map(p => p.name).join(" & ");
+
+    document.getElementById("winnerScore").textContent =
+        "Total Score: " + topScore;
+});
+
+socket.on("quiz_restarted", () => {
+    document.getElementById("winnerBox").hidden = true;
+});
 </script>
 
 </body>
