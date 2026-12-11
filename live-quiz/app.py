@@ -85,6 +85,7 @@ def host_login(data):
             return {"ok": False}
 
         hosts.add(request.sid)
+        emit("player_count", len(set(sessions.values())))
         return {"ok": True}
 
 
@@ -103,6 +104,7 @@ def join(data):
 
         sessions[request.sid] = token
         p = players[token]
+        socketio.emit("player_count", len(set(sessions.values())))
 
         emit("joined", {
             "token": token,
@@ -228,6 +230,7 @@ def disconnect():
     with lock:
         sessions.pop(request.sid, None)
         hosts.discard(request.sid)
+        socketio.emit("player_count", len(set(sessions.values())))
 
 
 if __name__ == "__main__":

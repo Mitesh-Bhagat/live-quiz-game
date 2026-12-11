@@ -19,18 +19,28 @@
             border-radius: 6px;
             cursor: pointer;
         }
-        input { padding: 12px; }
+        input {
+            padding: 12px;
+        }
         section {
             background: white;
             padding: 20px;
             margin: 15px 0;
             border-radius: 10px;
         }
+        #playerCount {
+            color: green;
+            font-size: 24px;
+        }
     </style>
 </head>
 <body>
 
 <h1>Host Dashboard</h1>
+
+<section>
+    <h3>Connected Players: <span id="playerCount">0</span></h3>
+</section>
 
 <section>
     <input type="password" id="pin" placeholder="Host PIN">
@@ -54,6 +64,10 @@
 <script>
 const socket = io();
 let timer;
+
+socket.on("player_count", count => {
+    document.getElementById("playerCount").textContent = count;
+});
 
 function login() {
     socket.emit("host_login", {
@@ -116,8 +130,11 @@ socket.on("quiz_finished", data => {
 });
 
 socket.on("disconnect", () => {
-    document.getElementById("status").textContent = "Disconnected. Log in again.";
+    document.getElementById("status").textContent =
+        "Disconnected. Log in again.";
+
     document.getElementById("controls").hidden = true;
+    document.getElementById("playerCount").textContent = "—";
 });
 
 function updateLeaderboard(data) {
